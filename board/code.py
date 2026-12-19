@@ -1,7 +1,7 @@
 # Mini-keyboard: Adafruit Macropad RP2040, CircuitPython 11.
 #
 # The board only sends keys; Hyprland decides what they do
-# (see ~/.config/hypr/bindings.lua, "mini-keyboard" section).
+# (see hypr/mini-keyboard.lua in this repo).
 #
 #   Knob turn   -> F13 (clockwise) / F14 (counter-clockwise): next/previous workspace
 #   Knob press  -> USB Power key: Omarchy power menu
@@ -12,6 +12,9 @@
 
 import time
 
+import board
+import digitalio
+import keypad
 from adafruit_hid.keycode import Keycode
 from adafruit_macropad import MacroPad
 
@@ -30,9 +33,25 @@ KEYS = [
 IDLE_BRIGHTNESS = 0.15
 PRESS_BRIGHTNESS = 0.6
 
-macropad = MacroPad()
-macropad.pixels.auto_write = False
-macropad.pixels.brightness = 1.0
+# Knob decoding
+# -------------
+# A capture of this knob's contacts (sampled every 41 us) showed heavy bounce:
+# ~80 glitches per click, most under 0.1 ms, and both contacts sometimes
+# flipping within one sample. Decoding every edge (rotaryio) turns that into
+# extra and reversed steps. So the contacts are sampled in a tight loop and a
+# contact's new level only counts once it has held for KNOB_DEBOUNCE_NS.
+# Replaying the capture: 1.0-1.5 ms decodes every click cleanly when sampled
+# every <=200 us; below ~0.7 ms bounces leak through as wrong steps, and from
+# ~1.5 ms up very fast flicks start to be missed. The loop below runs a pass
+# every ~45 us.
+KNOB_DEBOUNCE_NS = 1_200_000
+KNOB_REVERSED = False  # flip if clockwise goes to the previous workspace
+DEBUG = False  # print knob decoding details to the serial console (tio /dev/ttyACM0)
+
+# Quadrature state = (A << 1) | B, 1 = contact open (pulled up). The knob rests
+# with both open (3). One click runs 3 -> 2 -> 0 -> 1 -> 3 one way and
+# 3 -> 1 -> 0 -> 2 -> 3 the other: a step counts when it gets back to 3.
+QUAD_NEXT = (1, 3, 0, 2)  # QUAD_NEXT[state] = next state going "forward"
 
 
 def scale(colour, factor):
@@ -40,47 +59,151 @@ def scale(colour, factor):
     return (int(r * factor), int(g * factor), int(b * factor))
 
 
-def paint(pressed=None):
-    for i, (_, colour, _) in enumerate(KEYS):
-        level = PRESS_BRIGHTNESS if i == pressed else IDLE_BRIGHTNESS
-        macropad.pixels[i] = scale(colour, level)
-    macropad.pixels.show()
+def main():
+    macropad = MacroPad()
+    pixels = macropad.pixels
+    pixels.auto_write = False
+    pixels.brightness = 1.0
 
+    # The display only changes at start-up; background refreshes would slow
+    # the loop that samples the knob.
+    macropad.display.auto_refresh = False
 
-# OLED: one line per key row, three labels each.
-screen = macropad.display_text(title="Mini-keyboard")
-for row in range(4):
-    labels = [KEYS[row * 3 + col][0] or "-" for col in range(3)]
-    screen[row].text = "{:<7}{:<7}{}".format(*labels)
-screen.show()
-paint()
+    # Take the knob pins back from the library: its rotaryio decoder and its
+    # debounced push button are both replaced below.
+    macropad._encoder.deinit()
+    macropad._encoder_switch.deinit()
+    pin_a = digitalio.DigitalInOut(board.ROTA)
+    pin_a.switch_to_input(pull=digitalio.Pull.UP)
+    pin_b = digitalio.DigitalInOut(board.ROTB)
+    pin_b.switch_to_input(pull=digitalio.Pull.UP)
+    knob_button = keypad.Keys((board.ENCODER_SWITCH,), value_when_pressed=False, pull=True)
 
-last_position = macropad.encoder
+    keyboard = macropad.keyboard
+    consumer = macropad.consumer_control
+    key_events = macropad.keys.events
+    button_events = knob_button.events
+    event = keypad.Event()
+    monotonic_ns = time.monotonic_ns
+    step_forward = Keycode.F14 if KNOB_REVERSED else Keycode.F13
+    step_back = Keycode.F13 if KNOB_REVERSED else Keycode.F14
 
-while True:
-    # Keys
-    event = macropad.keys.events.get()
-    if event:
-        _, _, code = KEYS[event.key_number]
-        if event.pressed:
-            paint(pressed=event.key_number)
-            if code is not None:
-                macropad.keyboard.send(code)
+    def paint(pressed=None):
+        for i, (_, colour, _) in enumerate(KEYS):
+            level = PRESS_BRIGHTNESS if i == pressed else IDLE_BRIGHTNESS
+            pixels[i] = scale(colour, level)
+        pixels.show()
+
+    # OLED: one line per key row, three labels each.
+    screen = macropad.display_text(title="Mini-keyboard")
+    for row in range(4):
+        labels = [KEYS[row * 3 + col][0] or "-" for col in range(3)]
+        screen[row].text = "{:<7}{:<7}{}".format(*labels)
+    screen.show()
+    macropad.display.refresh()
+    paint()
+
+    # Debounced knob state, per contact: stable level, and when the raw level
+    # started to differ from it (0 = it doesn't).
+    stable_a = pin_a.value
+    stable_b = pin_b.value
+    since_a = since_b = 0
+    state = (stable_a << 1) | stable_b
+    rest = 3
+    travel = 0  # net quarter-steps since the knob left its rest state
+    last_pass = monotonic_ns()
+
+    while True:
+        # Keys
+        if key_events.get_into(event):
+            code = KEYS[event.key_number][2]
+            if event.pressed:
+                paint(event.key_number)
+                if code is not None:
+                    keyboard.send(code)
+            else:
+                paint()
+
+        # Knob press: act on the press, not the release
+        if button_events.get_into(event) and event.pressed:
+            consumer.send(CONSUMER_POWER)
+
+        # Knob contacts: debounce each one. A contact that has held its new
+        # level long enough is "due"; its start time orders it against the
+        # other contact if both come due in the same pass.
+        due_a = due_b = 0
+        raw = pin_a.value
+        if raw == stable_a:
+            since_a = 0
         else:
-            paint()
+            now = monotonic_ns()
+            if not since_a:
+                since_a = now
+            elif now - since_a >= KNOB_DEBOUNCE_NS:
+                due_a = since_a
+        raw = pin_b.value
+        if raw == stable_b:
+            since_b = 0
+        else:
+            now = monotonic_ns()
+            if not since_b:
+                since_b = now
+            elif now - since_b >= KNOB_DEBOUNCE_NS:
+                due_b = since_b
+        if not (due_a or due_b):
+            if DEBUG:
+                now = monotonic_ns()
+                if now - last_pass > 2_000_000:
+                    print("stall %d us" % ((now - last_pass) // 1000))
+                    now = monotonic_ns()  # don't count the print itself
+                last_pass = now
+            continue
 
-    # Knob rotation: one workspace step per detent
-    position = macropad.encoder
-    while position > last_position:
-        macropad.keyboard.send(Keycode.F13)
-        last_position += 1
-    while position < last_position:
-        macropad.keyboard.send(Keycode.F14)
-        last_position -= 1
+        # Apply the changes one contact at a time, oldest first, so each is a
+        # single quadrature step and its direction is known.
+        order = ("a", "b") if (due_a and (not due_b or due_a <= due_b)) else ("b", "a")
+        for contact in order:
+            if contact == "a":
+                if not due_a:
+                    continue
+                stable_a = not stable_a
+                since_a = 0
+            else:
+                if not due_b:
+                    continue
+                stable_b = not stable_b
+                since_b = 0
 
-    # Knob press: act on the press, not the release
-    macropad.encoder_switch_debounced.update()
-    if macropad.encoder_switch_debounced.pressed:
-        macropad.consumer_control.send(CONSUMER_POWER)
+            new_state = (stable_a << 1) | stable_b
+            if QUAD_NEXT[state] == new_state:
+                travel += 1
+            elif QUAD_NEXT[new_state] == state:
+                travel -= 1
+            elif DEBUG:
+                print("jump %d->%d" % (state, new_state))
+            state = new_state
 
-    time.sleep(0.005)
+            if state == rest:
+                # Back at rest: a full cycle (+-4) is a click; a wobble that
+                # went out and came back nets to zero and sends nothing.
+                if DEBUG and travel:
+                    print("click travel=%d" % travel)
+                    sent_at = monotonic_ns()
+                    clicked = True
+                else:
+                    clicked = False
+                while travel >= 4:
+                    keyboard.send(step_forward)
+                    travel -= 4
+                while travel <= -4:
+                    keyboard.send(step_back)
+                    travel += 4
+                if DEBUG and clicked:
+                    print("  send took %d us" % ((monotonic_ns() - sent_at) // 1000))
+                travel = 0
+
+        if DEBUG:
+            last_pass = monotonic_ns()
+
+
+main()

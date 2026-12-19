@@ -68,6 +68,23 @@ Media keys (play/pause, volume) can be sent directly from the board with
 `macropad.consumer_control.send(ConsumerControlCode.PLAY_PAUSE)` and need no
 Hyprland binding.
 
+## Knob decoding
+
+The encoder's contacts bounce heavily (a raw capture showed ~80 sub-millisecond
+glitches per click), so Adafruit's default `rotaryio` decoding gives extra and
+reversed steps. `board/code.py` instead samples both contacts in a tight loop
+(~45 µs per pass), debounces each for `KNOB_DEBOUNCE_NS` (1.2 ms), and counts a
+click only when the knob returns to its rest state after a full cycle. When both
+contacts finish debouncing in the same pass, their changes are applied one at a
+time, oldest first; decoding them together made an ambiguous jump that dropped
+the click. Set `DEBUG = True` to print clicks, jumps and loop stalls to the
+serial console.
+
+Tuned by replaying the capture: 1.0–1.5 ms is the clean window. Lower lets
+bounces through; higher starts missing fast flicks. Keep the main loop fast:
+the display's auto-refresh is off and the loop lives inside `main()` (module
+globals made it ~10x slower).
+
 ## Updating CircuitPython
 
 1. Download the `.uf2` for `adafruit_macropad_rp2040` from
