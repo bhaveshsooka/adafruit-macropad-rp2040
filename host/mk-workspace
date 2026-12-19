@@ -18,17 +18,43 @@ win_on_ws() {
     '[.[] | select(.workspace.name == $ws and (.class | test($re; "i")))][0].address // empty'
 }
 
+# Same, but only tiled windows: skips splash screens and dialogs, which float.
+tiled_on_ws() {
+  hyprctl clients -j | jq -r --arg ws "$1" --arg re "$2" \
+    '[.[] | select(.workspace.name == $ws and (.class | test($re; "i")) and (.floating | not))][0].address // empty'
+}
+
 focus_addr() { hyprctl dispatch "hl.dsp.focus({ window = \"address:$1\" })" >/dev/null; }
 
-# Wait up to ~10s for a matching window to appear on workspace $1.
+# Wait up to ~20s for a tiled matching window on workspace $1.
+wait_for_tiled() {
+  local addr
+  for _ in $(seq 1 100); do
+    addr=$(tiled_on_ws "$1" "$2")
+    [[ -n $addr ]] && { echo "$addr"; return 0; }
+    sleep 0.2
+  done
+  return 1
+}
+
+# Wait up to ~20s for any matching window on workspace $1.
 wait_for() {
   local addr
-  for _ in $(seq 1 50); do
+  for _ in $(seq 1 100); do
     addr=$(win_on_ws "$1" "$2")
     [[ -n $addr ]] && { echo "$addr"; return 0; }
     sleep 0.2
   done
   return 1
+}
+
+# Tile window $1 if it's floating.
+tile() {
+  local floating
+  floating=$(hyprctl clients -j | jq -r --arg a "$1" '.[] | select(.address == $a) | .floating')
+  [[ $floating == true ]] &&
+    hyprctl dispatch "hl.dsp.window.float({ action = \"off\", window = \"address:$1\" })" >/dev/null
+  return 0
 }
 
 case "${1:-}" in
@@ -46,11 +72,16 @@ case "${1:-}" in
 
   chat)
     go_ws 10
-    vesktop=$(win_on_ws 10 "$VESKTOP_CLASS")
+
+    # Vesktop opens a small floating splash screen first. Wait for the real
+    # (tiled) main window, or the group gets built around the floating splash.
+    vesktop=$(tiled_on_ws 10 "$VESKTOP_CLASS")
     if [[ -z $vesktop ]]; then
-      setsid uwsm-app -- vesktop >/dev/null 2>&1 &
-      vesktop=$(wait_for 10 "$VESKTOP_CLASS") || exit 1
+      [[ -z $(win_on_ws 10 "$VESKTOP_CLASS") ]] && setsid uwsm-app -- vesktop >/dev/null 2>&1 &
+      vesktop=$(wait_for_tiled 10 "$VESKTOP_CLASS") || vesktop=$(win_on_ws 10 "$VESKTOP_CLASS")
+      [[ -n $vesktop ]] || exit 1
     fi
+    tile "$vesktop"
 
     whatsapp=$(win_on_ws 10 "$WHATSAPP_CLASS")
     if [[ -z $whatsapp ]]; then
@@ -59,9 +90,10 @@ case "${1:-}" in
       grouped=$(hyprctl clients -j | jq -r --arg a "$vesktop" '.[] | select(.address == $a) | (.grouped | length)')
       [[ $grouped == 0 ]] && hyprctl dispatch "hl.dsp.group.toggle()" >/dev/null
       setsid omarchy-launch-webapp https://web.whatsapp.com/ >/dev/null 2>&1 &
-    else
-      focus_addr "$vesktop"
+      whatsapp=$(wait_for 10 "$WHATSAPP_CLASS") || exit 0
     fi
+    tile "$whatsapp"
+    focus_addr "$vesktop"
     ;;
 
   *)
