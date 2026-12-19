@@ -23,5 +23,5 @@ local seek = here .. "../host/mk-seek"
 o.bind("code:196", "Macropad: seek back 10s", seek .. " -10")
 o.bind("code:197", "Macropad: seek forward 10s", seek .. " +10")
 
--- Holding the bottom-centre key (key 11) starts gaming mode, same as SUPER+F2.
-o.bind("code:202", "Macropad: gaming mode", "/usr/local/bin/switch-to-gaming")
+-- Holding the bottom-centre key (key 11) starts gaming mode on workspace 2.
+o.bind("code:202", "Macropad: gaming mode (ws2)", here .. "../host/mk-gaming")

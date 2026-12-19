@@ -1,0 +1,10 @@
+#!/bin/bash
+# Start gaming mode on workspace 2 (the Steam workspace), called from the
+# Hyprland binding for the macropad's Game key (F24).
+#
+# Switches to workspace 2 first, so gamescope opens there wherever you were.
+
+set -u
+
+hyprctl dispatch 'hl.dsp.focus({ workspace = "2" })' >/dev/null
+exec setsid /usr/local/bin/switch-to-gaming >/dev/null 2>&1

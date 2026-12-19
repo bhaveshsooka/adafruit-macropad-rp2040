@@ -24,7 +24,7 @@ decides what they do, so most changes never touch the board.
 A hold is a press longer than `HOLD_NS` (0.4 s) and fires once per press.
 Browsers (Zen/Firefox) snap seeks to keyframes, so a 10 s seek there can land
 a few seconds off.
-| Key 11 (red), hold | F24 | Gaming mode (`/usr/local/bin/switch-to-gaming`, same as SUPER+F2) |
+| Key 11 (red), hold | F24 | Workspace 2, then gaming mode (`host/mk-gaming` runs `switch-to-gaming`) |
 | Keys 7–10, 12 | — | Unassigned |
 
 ## Files
@@ -34,6 +34,7 @@ board/code.py          what runs on the macropad (key layout, labels, LED colour
 hypr/mini-keyboard.lua Hyprland bindings for the keys the board sends
 host/mk-workspace      launcher script used by the key 4–6 bindings
 host/mk-seek           seeks the playing media player (keys 1 and 3)
+host/mk-gaming         starts gaming mode on workspace 2 (key 11)
 deploy.sh              copies board/code.py (and libraries) to the board
 ```
 
