@@ -1,0 +1,26 @@
+#!/bin/bash
+# Seek whatever is playing, called from Hyprland bindings (F18/F19, sent when
+# the macropad's Prev/Next keys are tapped).
+#
+#   mk-seek -10    back 10 seconds
+#   mk-seek +10    forward 10 seconds
+#
+# Targets the player that is currently playing, else the first one playerctl
+# knows, which matches the player Omarchy's media keys act on in practice.
+
+set -u
+
+case "${1:-}" in
+  -[0-9]*) offset="${1#-}-" ;;
+  +[0-9]*) offset="${1#+}+" ;;
+  *) echo "usage: mk-seek -SECONDS|+SECONDS" >&2; exit 2 ;;
+esac
+
+player=""
+while read -r p; do
+  [[ $(playerctl -p "$p" status 2>/dev/null) == Playing ]] && { player=$p; break; }
+done < <(playerctl -l 2>/dev/null)
+[[ -n $player ]] || player=$(playerctl -l 2>/dev/null | head -1)
+[[ -n $player ]] || exit 0
+
+playerctl -p "$player" position "$offset"

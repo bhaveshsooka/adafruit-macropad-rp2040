@@ -6,7 +6,10 @@
 #   Knob turn   -> F13 (clockwise) / F14 (counter-clockwise): next/previous workspace
 #   Knob press  -> USB Power key: Omarchy power menu
 #   Key 1..3    -> F15..F17: browser ws1, herdr ws3, Vesktop+WhatsApp ws10
-#   Key 4..12   -> unassigned (fill in KEYS below)
+#   Key 4..6    -> media keys: previous track, play/pause, next track
+#                  Prev / Next: tap -> F18 / F19 (seek back / forward 10 s),
+#                  hold -> previous / next track
+#   Key 7..12   -> unassigned (fill in KEYS below)
 #
 # Edit this copy in the project folder, then run ./deploy.sh from the repo root to copy it to the board.
 
@@ -15,17 +18,43 @@ import time
 import board
 import digitalio
 import keypad
+from adafruit_hid.consumer_control_code import ConsumerControlCode
 from adafruit_hid.keycode import Keycode
 from adafruit_macropad import MacroPad
 
 CONSUMER_POWER = 0x30  # HID Consumer "Power"; Linux maps it to KEY_POWER
 
-# (label, colour, keycode or None). Key order: row by row, top-left first.
+class Media:
+    """A key action that sends a media (HID Consumer Control) code."""
+
+    def __init__(self, code):
+        self.code = code
+
+
+class TapHold:
+    """Tap sends `tap`; holding for HOLD_NS sends `hold`, once per press."""
+
+    def __init__(self, tap, hold):
+        self.tap = tap
+        self.hold = hold
+
+
+HOLD_NS = 400_000_000  # how long a press must last to count as a hold
+
+MEDIA = 0x0090FF
+
+# (label, colour, action). Action is a Keycode, Media(code), TapHold or None.
+# Key order: row by row, top-left first.
 KEYS = [
     ("Web", 0xFF6A00, Keycode.F15),
     ("herdr", 0x00C060, Keycode.F16),
     ("Chat", 0x7A3CFF, Keycode.F17),
-    ("", 0, None), ("", 0, None), ("", 0, None),
+    # Omarchy already binds these (XF86AudioPrev/Play/Next) to playerctl.
+    # Tapping Prev / Next sends F18 / F19, bound in Hyprland to a 10 s seek;
+    # holding them skips the track.
+    ("Prev", MEDIA, TapHold(Keycode.F18, Media(ConsumerControlCode.SCAN_PREVIOUS_TRACK))),
+    ("Play", MEDIA, Media(ConsumerControlCode.PLAY_PAUSE)),
+    ("Next", MEDIA, TapHold(Keycode.F19, Media(ConsumerControlCode.SCAN_NEXT_TRACK))),
     ("", 0, None), ("", 0, None), ("", 0, None),
     ("", 0, None), ("", 0, None), ("", 0, None),
 ]
@@ -88,6 +117,12 @@ def main():
     step_forward = Keycode.F14 if KNOB_REVERSED else Keycode.F13
     step_back = Keycode.F13 if KNOB_REVERSED else Keycode.F14
 
+    def fire(action):
+        if isinstance(action, Media):
+            consumer.send(action.code)
+        elif action is not None:
+            keyboard.send(action)
+
     def paint(pressed=None):
         for i, (_, colour, _) in enumerate(KEYS):
             level = PRESS_BRIGHTNESS if i == pressed else IDLE_BRIGHTNESS
@@ -113,16 +148,33 @@ def main():
     travel = 0  # net quarter-steps since the knob left its rest state
     last_pass = monotonic_ns()
 
+    # Tap-or-hold key being pressed: its action, when it becomes a hold, and
+    # whether the hold action has been sent (then release sends nothing).
+    holding = None
+    hold_due = 0
+    held = False
+
     while True:
         # Keys
         if key_events.get_into(event):
-            code = KEYS[event.key_number][2]
+            action = KEYS[event.key_number][2]
             if event.pressed:
                 paint(event.key_number)
-                if code is not None:
-                    keyboard.send(code)
+                if isinstance(action, TapHold):
+                    holding, hold_due, held = action, monotonic_ns() + HOLD_NS, False
+                else:
+                    fire(action)
             else:
                 paint()
+                if holding is not None and action is holding:
+                    if not held:
+                        fire(holding.tap)
+                    holding = None
+
+        # Held long enough: send the hold action, once per press
+        if holding is not None and not held and monotonic_ns() >= hold_due:
+            fire(holding.hold)
+            held = True
 
         # Knob press: act on the press, not the release
         if button_events.get_into(event) and event.pressed:
