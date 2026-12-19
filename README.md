@@ -18,17 +18,20 @@ decides what they do, so most changes never touch the board.
 
 ## Setup
 
-1. Clone the repo, then add this line to the end of `~/.config/hypr/bindings.lua`:
+Clone the repo, then run:
 
-   ```lua
-   dofile("/path/to/adafruit-macropad-rp2040/hypr/mini-keyboard.lua")
-   ```
+```bash
+./install.sh
+```
 
-2. Install what the keys need that a fresh Omarchy install doesn't have:
-   - `playerctl`, for the 10 s seek
-   - Vesktop, for the chat group
-   - a dictation backend (`omarchy install dictation ...`)
-   - Steam, plus your own `/usr/local/bin/switch-to-gaming` for gaming mode
+It checks what each key needs and offers to install anything missing. It also
+adds the bindings to `~/.config/hypr/bindings.lua` (backed up first) and
+reloads Hyprland. Run it again after moving the repo. To undo it, run
+`./install.sh --uninstall`.
+
+It can't install two things for you: a dictation backend
+(`omarchy install dictation ...`) and your own
+`/usr/local/bin/switch-to-gaming` for gaming mode.
 
 The browser key opens Omarchy's default browser. To use Zen, run
 `omarchy default browser zen`.
