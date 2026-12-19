@@ -8,9 +8,11 @@
 #   Key 1..3    -> media keys: previous track, play/pause, next track
 #                  Prev / Next: tap -> F18 / F19 (seek back / forward 10 s),
 #                  hold -> previous / next track
-#   Key 4..6    -> F15..F17: browser ws1, herdr ws3, Vesktop+WhatsApp ws10
+#   Key 4..6    -> volume down, mute, volume up (held volume keys repeat)
+#   Key 7..9    -> F15..F17: browser ws1, herdr ws3, Vesktop+WhatsApp ws10
+#   Key 10      -> Shift+F13: dictation start / stop
 #   Key 11      -> hold: F24, gaming mode on ws2 (Steam Big Picture in gamescope)
-#   Key 7..12   -> otherwise unassigned (fill in KEYS below)
+#   Key 12      -> Shift+F14: screen recording start (capture menu) / stop
 #
 # Edit this copy in the project folder, then run ./deploy.sh from the repo root to copy it to the board.
 
@@ -26,7 +28,8 @@ from adafruit_macropad import MacroPad
 CONSUMER_POWER = 0x30  # HID Consumer "Power"; Linux maps it to KEY_POWER
 
 class Media:
-    """A key action that sends a media (HID Consumer Control) code."""
+    """A media (HID Consumer Control) code. On its own key it stays pressed
+    while the key is held, so the desktop can repeat it (volume)."""
 
     def __init__(self, code):
         self.code = code
@@ -43,8 +46,10 @@ class TapHold:
 HOLD_NS = 400_000_000  # how long a press must last to count as a hold
 
 MEDIA = 0x0090FF
+VOLUME = 0x00C8C8
 
-# (label, colour, action). Action is a Keycode, Media(code), TapHold or None.
+# (label, colour, action). Action is a Keycode, a tuple of Keycodes (a chord),
+# Media(code), TapHold or None.
 # Key order: row by row, top-left first.
 KEYS = [
     # Media. Omarchy already binds these (XF86AudioPrev/Play/Next) to playerctl.
@@ -53,14 +58,20 @@ KEYS = [
     ("Prev", MEDIA, TapHold(Keycode.F18, Media(ConsumerControlCode.SCAN_PREVIOUS_TRACK))),
     ("Play", MEDIA, Media(ConsumerControlCode.PLAY_PAUSE)),
     ("Next", MEDIA, TapHold(Keycode.F19, Media(ConsumerControlCode.SCAN_NEXT_TRACK))),
+    # Volume. Omarchy binds these and repeats volume up / down while held.
+    ("Vol-", VOLUME, Media(ConsumerControlCode.VOLUME_DECREMENT)),
+    ("Mute", VOLUME, Media(ConsumerControlCode.MUTE)),
+    ("Vol+", VOLUME, Media(ConsumerControlCode.VOLUME_INCREMENT)),
     # Apps and workspaces
     ("Web", 0xFF6A00, Keycode.F15),
     ("herdr", 0x00C060, Keycode.F16),
     ("Chat", 0x7A3CFF, Keycode.F17),
-    ("", 0, None), ("", 0, None), ("", 0, None),
+    # Modes. F13-F19 and F24 are all used, so these send Shift + an F-key.
     # Gaming mode closes Steam and takes over the screen: hold to launch, so
     # brushing the key does nothing.
-    ("", 0, None), ("Game", 0xFF2040, TapHold(None, Keycode.F24)), ("", 0, None),
+    ("Dict", 0xFFC000, (Keycode.SHIFT, Keycode.F13)),
+    ("Game", 0xFF2040, TapHold(None, Keycode.F24)),
+    ("Rec", 0xFF0000, (Keycode.SHIFT, Keycode.F14)),
 ]
 
 IDLE_BRIGHTNESS = 0.15
@@ -124,6 +135,8 @@ def main():
     def fire(action):
         if isinstance(action, Media):
             consumer.send(action.code)
+        elif isinstance(action, tuple):
+            keyboard.send(*action)
         elif action is not None:
             keyboard.send(action)
 
@@ -166,10 +179,14 @@ def main():
                 paint(event.key_number)
                 if isinstance(action, TapHold):
                     holding, hold_due, held = action, monotonic_ns() + HOLD_NS, False
+                elif isinstance(action, Media):
+                    consumer.press(action.code)
                 else:
                     fire(action)
             else:
                 paint()
+                if isinstance(action, Media):
+                    consumer.release()
                 if holding is not None and action is holding:
                     if not held:
                         fire(holding.tap)

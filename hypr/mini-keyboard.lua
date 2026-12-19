@@ -2,7 +2,8 @@
 -- Loaded from ~/.config/hypr/bindings.lua with:
 --   dofile("/path/to/mini-keyboard/hypr/mini-keyboard.lua")
 --
--- The macropad sends F13–F19 and F24, which nothing else uses (see board/code.py).
+-- The macropad sends F13–F19 and F24, which nothing else uses, plus Shift+F13
+-- and Shift+F14 (see board/code.py).
 -- F20–F23 are taken: xkb maps them to mic mute and touchpad keys Omarchy binds.
 -- Bind them by keycode: xkb names them XF86Tools, XF86Launch5..9 etc., not F13+,
 -- so a bind on "F13" never fires. Keycode = evdev code + 8: F13=191 ... F24=202.
@@ -26,3 +27,10 @@ o.bind("code:197", "Macropad: seek forward 10s", seek .. " +10")
 -- Holding the bottom-centre key (key 11) starts gaming mode, same as SUPER+F2.
 -- switch-to-gaming itself moves to workspace 2 before launching gamescope.
 o.bind("code:202", "Macropad: gaming mode (ws2)", "/usr/local/bin/switch-to-gaming")
+
+-- Bottom-left: dictation on / off, with the configured backend (same as Alt+Space).
+o.bind("SHIFT + code:191", "Macropad: toggle dictation", "omarchy-dictation toggle")
+-- Bottom-right: stop a running screen recording, otherwise open the recording
+-- menu (same as Alt+Print).
+o.bind("SHIFT + code:192", "Macropad: screen recording start / stop",
+  "omarchy-capture-screenrecording --stop-recording || omarchy-menu toggle trigger.capture.screenrecord")

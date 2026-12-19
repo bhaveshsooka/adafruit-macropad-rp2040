@@ -17,22 +17,26 @@ decides what they do, so most changes never touch the board.
 | Key 2 (blue) | Media: play/pause | Play/pause (`XF86AudioPlay`) |
 | Key 3 (blue), tap | F19 | Seek forward 10 s (`host/mk-seek`) |
 | Key 3 (blue), hold | Media: next track | Next track (`XF86AudioNext`) |
-| Key 4 (orange) | F15 | Workspace 1, open browser if none there |
-| Key 5 (green) | F16 | Workspace 3, focus or launch herdr |
-| Key 6 (purple) | F17 | Workspace 10, Vesktop + WhatsApp in one window group |
+| Key 4 (teal) | Media: volume down | Volume down; repeats while held (`XF86AudioLowerVolume`) |
+| Key 5 (teal) | Media: mute | Mute (`XF86AudioMute`) |
+| Key 6 (teal) | Media: volume up | Volume up; repeats while held (`XF86AudioRaiseVolume`) |
+| Key 7 (orange) | F15 | Workspace 1, open browser if none there |
+| Key 8 (green) | F16 | Workspace 3, focus or launch herdr |
+| Key 9 (purple) | F17 | Workspace 10, Vesktop + WhatsApp in one window group |
+| Key 10 (yellow) | Shift+F13 | Dictation on / off (`omarchy-dictation toggle`, same as Alt+Space) |
+| Key 11 (red), hold | F24 | Gaming mode (`/usr/local/bin/switch-to-gaming`, same as SUPER+F2; it opens on workspace 2) |
+| Key 12 (red) | Shift+F14 | Stop screen recording, or open the recording menu (same as Alt+Print) |
 
 A hold is a press longer than `HOLD_NS` (0.4 s) and fires once per press.
 Browsers (Zen/Firefox) snap seeks to keyframes, so a 10 s seek there can land
 a few seconds off.
-| Key 11 (red), hold | F24 | Gaming mode (`/usr/local/bin/switch-to-gaming`, same as SUPER+F2; it opens on workspace 2) |
-| Keys 7–10, 12 | — | Unassigned |
 
 ## Files
 
 ```
 board/code.py          what runs on the macropad (key layout, labels, LED colours)
 hypr/mini-keyboard.lua Hyprland bindings for the keys the board sends
-host/mk-workspace      launcher script used by the key 4–6 bindings
+host/mk-workspace      launcher script used by the key 7–9 bindings
 host/mk-seek           seeks the playing media player (keys 1 and 3)
 deploy.sh              copies board/code.py (and libraries) to the board
 ```
