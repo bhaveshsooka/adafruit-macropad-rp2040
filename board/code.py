@@ -9,7 +9,8 @@
 #                  Prev / Next: tap -> F18 / F19 (seek back / forward 10 s),
 #                  hold -> previous / next track
 #   Key 4..6    -> F15..F17: browser ws1, herdr ws3, Vesktop+WhatsApp ws10
-#   Key 7..12   -> unassigned (fill in KEYS below)
+#   Key 11      -> hold: F24, gaming mode (Steam Big Picture in gamescope)
+#   Key 7..12   -> otherwise unassigned (fill in KEYS below)
 #
 # Edit this copy in the project folder, then run ./deploy.sh from the repo root to copy it to the board.
 
@@ -57,7 +58,9 @@ KEYS = [
     ("herdr", 0x00C060, Keycode.F16),
     ("Chat", 0x7A3CFF, Keycode.F17),
     ("", 0, None), ("", 0, None), ("", 0, None),
-    ("", 0, None), ("", 0, None), ("", 0, None),
+    # Gaming mode closes Steam and takes over the screen: hold to launch, so
+    # brushing the key does nothing.
+    ("", 0, None), ("Game", 0xFF2040, TapHold(None, Keycode.F24)), ("", 0, None),
 ]
 
 IDLE_BRIGHTNESS = 0.15

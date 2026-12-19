@@ -24,7 +24,8 @@ decides what they do, so most changes never touch the board.
 A hold is a press longer than `HOLD_NS` (0.4 s) and fires once per press.
 Browsers (Zen/Firefox) snap seeks to keyframes, so a 10 s seek there can land
 a few seconds off.
-| Keys 7–12 | — | Unassigned |
+| Key 11 (red), hold | F24 | Gaming mode (`/usr/local/bin/switch-to-gaming`, same as SUPER+F2) |
+| Keys 7–10, 12 | — | Unassigned |
 
 ## Files
 
@@ -67,10 +68,14 @@ If the repo moves, update that `dofile` path.
 
 ## Adding a key
 
-1. In `board/code.py`, give the key a label, colour and keycode in `KEYS`
-   (use the next free one: F18–F24). Run `./deploy.sh`.
+1. In `board/code.py`, give the key a label, colour and keycode in `KEYS`.
+   F13–F19 and F24 are in use. **Don't use F20–F23**: xkb maps them to
+   `XF86AudioMicMute` and the touchpad keys, which Omarchy binds, so they'd
+   mute the mic or toggle the touchpad as well. For more keys, send a modifier
+   plus one of the F-keys (e.g. `Keycode.SHIFT, Keycode.F13`) and bind
+   `"SHIFT + code:191"`. Run `./deploy.sh`.
 2. In `hypr/mini-keyboard.lua`, bind it **by keycode**, not by name:
-   `o.bind("code:196", ...)` for F18. Keycodes run F13=191 … F24=202.
+   `o.bind("code:202", ...)` for F24. Keycodes run F13=191 … F24=202.
    Binding `"F18"` silently never fires, because xkb names these keys
    `XF86Tools`, `XF86Launch5` and so on.
 
