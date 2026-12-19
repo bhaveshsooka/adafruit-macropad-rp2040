@@ -1,129 +1,70 @@
-# mini-keyboard
+# Adafruit Macropad RP2040
 
-Adafruit Macropad RP2040 (12 keys, rotary encoder, OLED, RGB LEDs) running
-CircuitPython 11, used as a workspace launcher for Omarchy / Hyprland.
-
-The board only sends keys: unused F13–F24 plus the USB Power key. Hyprland
+This is my opinionated customization for an Adafruit Macropad RP2040 running CircuitPython 11, set up as a media and
+launcher pad for Omarchy (Hyprland). The board only sends keys, and Hyprland
 decides what they do, so most changes never touch the board.
 
 ## Layout
 
-| Input | Sends | Does |
-|---|---|---|
-| Knob turn | F13 / F14 | Next / previous workspace |
-| Knob press | USB Power | Omarchy power menu (existing `XF86PowerOff` binding) |
-| Key 1 (blue), tap | F18 | Seek back 10 s (`host/mk-seek`) |
-| Key 1 (blue), hold | Media: previous track | Previous track (Omarchy's `XF86AudioPrev` binding) |
-| Key 2 (blue) | Media: play/pause | Play/pause (`XF86AudioPlay`) |
-| Key 3 (blue), tap | F19 | Seek forward 10 s (`host/mk-seek`) |
-| Key 3 (blue), hold | Media: next track | Next track (`XF86AudioNext`) |
-| Key 4 (teal) | Media: volume down | Volume down; repeats while held (`XF86AudioLowerVolume`) |
-| Key 5 (teal) | Media: mute | Mute (`XF86AudioMute`) |
-| Key 6 (teal) | Media: volume up | Volume up; repeats while held (`XF86AudioRaiseVolume`) |
-| Key 7 (orange) | F15 | Workspace 1, open browser if none there |
-| Key 8 (green) | F16 | Workspace 3, focus or launch herdr |
-| Key 9 (purple) | F17 | Workspace 10, Vesktop + WhatsApp in one window group |
-| Key 10 (yellow) | Shift+F13 | Dictation on / off (`omarchy-dictation toggle`, same as Alt+Space) |
-| Key 11 (red), hold | F24 | Gaming mode (`/usr/local/bin/switch-to-gaming`, same as SUPER+F2; it opens on workspace 2) |
-| Key 12 (red) | Shift+F14 | Stop screen recording, or open the recording menu (same as Alt+Print) |
+|       | Left                                  | Centre                  | Right                                |
+| ----- | ------------------------------------- | ----------------------- | ------------------------------------ |
+| Row 1 | Tap: back 10 s · Hold: previous track | Play / pause            | Tap: forward 10 s · Hold: next track |
+| Row 2 | Volume down                           | Mute                    | Volume up                            |
+| Row 3 | Browser (ws1)                         | herdr (ws3)             | Vesktop + WhatsApp group (ws10)      |
+| Row 4 | Dictation on / off                    | Hold: gaming mode (ws2) | Screen recording start / stop        |
 
-A hold is a press longer than `HOLD_NS` (0.4 s) and fires once per press.
-Browsers (Zen/Firefox) snap seeks to keyframes, so a 10 s seek there can land
-a few seconds off.
+- **Knob:** turn to switch workspace; press for the power menu.
+- **Holds:** a hold is a press longer than 0.4 s. It fires once per press.
 
-## Files
+## Setup
 
-```
-board/code.py          what runs on the macropad (key layout, labels, LED colours)
-hypr/mini-keyboard.lua Hyprland bindings for the keys the board sends
-host/mk-workspace      launcher script used by the key 7–9 bindings
-host/mk-seek           seeks the playing media player (keys 1 and 3)
-deploy.sh              copies board/code.py (and libraries) to the board
-```
+1. Clone the repo, then add this line to the end of `~/.config/hypr/bindings.lua`:
+
+   ```lua
+   dofile("/path/to/adafruit-macropad-rp2040/hypr/mini-keyboard.lua")
+   ```
+
+2. Install what the keys need that a fresh Omarchy install doesn't have:
+   - `playerctl`, for the 10 s seek
+   - Vesktop, for the chat group
+   - a dictation backend (`omarchy install dictation ...`)
+   - Steam, plus your own `/usr/local/bin/switch-to-gaming` for gaming mode
+
+The browser key opens Omarchy's default browser. To use Zen, run
+`omarchy default browser zen`.
+
+The WhatsApp web app needs Chrome or Chromium. Chrome comes with Omarchy.
 
 ## Deploying board changes
 
-Plug in the macropad (it mounts as the `CIRCUITPY` drive), then:
+With the macropad plugged in (it mounts as `CIRCUITPY`):
 
 ```bash
-./deploy.sh            # copy code.py, installing missing libraries first
-./deploy.sh --watch    # redeploy every time board/code.py is saved
-./deploy.sh --libs     # reinstall all libraries
+./deploy.sh          # copy board/code.py, installing missing libraries
+./deploy.sh --watch  # redeploy on every save
+./deploy.sh --libs   # reinstall all libraries
 ```
 
-The board restarts and runs the new code as soon as `code.py` is written.
-Libraries come from the Adafruit bundle matching the board's CircuitPython
-version, downloaded into `firmware/` (gitignored) on first use.
-
-To see errors from the board, open its serial console:
-`tio /dev/ttyACM0` (needs your user in the `uucp` group).
-
-## Hyprland setup
-
-Requires an Omarchy version whose Hyprland config is in Lua
-(`~/.config/hypr/bindings.lua`). Clone the repo anywhere, then add this to the
-end of `~/.config/hypr/bindings.lua`, with the path to your clone:
-
-```lua
-dofile("/path/to/mini-keyboard/hypr/mini-keyboard.lua")
-```
-
-What each key needs on the machine:
-
-- Knob, media and volume keys: nothing beyond a stock Omarchy install.
-- Web: the default browser. Chat: Vesktop, plus Google Chrome or Chromium
-  for the WhatsApp web app. herdr: herdr.
-- Dictate: a dictation backend (`omarchy install dictation ...`).
-- Game: Steam, gamescope and your own `/usr/local/bin/switch-to-gaming`,
-  which isn't part of this repo. Point the `code:202` binding at whatever
-  starts your gaming mode.
-
-Edits to `hypr/mini-keyboard.lua` or `host/mk-workspace` apply on save
-(or `hyprctl reload`). Check with `hyprctl configerrors`.
-If the repo moves, update that `dofile` path.
+The script needs `curl`, `unzip` and `inotify-tools`, which all come with
+Omarchy. To see errors from the board, open its serial console with
+`tio /dev/ttyACM0`; install tio with `omarchy pkg add tio`.
 
 ## Adding a key
 
-1. In `board/code.py`, give the key a label, colour and keycode in `KEYS`.
-   F13–F19 and F24 are in use. **Don't use F20–F23**: xkb maps them to
-   `XF86AudioMicMute` and the touchpad keys, which Omarchy binds, so they'd
-   mute the mic or toggle the touchpad as well. For more keys, send a modifier
-   plus one of the F-keys (e.g. `Keycode.SHIFT, Keycode.F13`) and bind
-   `"SHIFT + code:191"`. Run `./deploy.sh`.
-2. In `hypr/mini-keyboard.lua`, bind it **by keycode**, not by name:
-   `o.bind("code:202", ...)` for F24. Keycodes run F13=191 … F24=202.
-   Binding `"F18"` silently never fires, because xkb names these keys
-   `XF86Tools`, `XF86Launch5` and so on.
+1. In `board/code.py`, add the key's label, colour and keycode to `KEYS`.
+2. In `hypr/mini-keyboard.lua`, bind it **by keycode**: F13 is `code:191` and
+   F24 is `code:202`. A bind on a name such as `"F18"` never fires.
 
-Media keys (play/pause, volume) can be sent directly from the board with
-`macropad.consumer_control.send(ConsumerControlCode.PLAY_PAUSE)` and need no
-Hyprland binding.
-
-## Knob decoding
-
-The encoder's contacts bounce heavily (a raw capture showed ~80 sub-millisecond
-glitches per click), so Adafruit's default `rotaryio` decoding gives extra and
-reversed steps. `board/code.py` instead samples both contacts in a tight loop
-(~45 µs per pass), debounces each for `KNOB_DEBOUNCE_NS` (1.2 ms), and counts a
-click only when the knob returns to its rest state after a full cycle. When both
-contacts finish debouncing in the same pass, their changes are applied one at a
-time, oldest first; decoding them together made an ambiguous jump that dropped
-the click. Set `DEBUG = True` to print clicks, jumps and loop stalls to the
-serial console.
-
-Tuned by replaying the capture: 1.0–1.5 ms is the clean window. Lower lets
-bounces through; higher starts missing fast flicks. Keep the main loop fast:
-the display's auto-refresh is off and the loop lives inside `main()` (module
-globals made it ~10x slower).
+F13–F19 and F24 are taken. Don't use F20–F23: Omarchy already uses them for
+mic mute and the touchpad. For more keys, combine a modifier with an F-key,
+for example Shift+F13, bound as `"SHIFT + code:191"`.
 
 ## Updating CircuitPython
 
-1. Download the `.uf2` for `adafruit_macropad_rp2040` from
-   https://circuitpython.org/board/adafruit_macropad_rp2040/ into `firmware/`.
-2. Hold the knob down, tap the reset button (left side), let go: the board
-   mounts as `RPI-RP2`.
-3. Copy the `.uf2` onto `RPI-RP2`; the board reboots as `CIRCUITPY`.
-4. On a new major version, run `./deploy.sh --libs` to install matching libraries.
+Download the `.uf2` from
+[circuitpython.org](https://circuitpython.org/board/adafruit_macropad_rp2040/).
+Hold the knob down and tap reset; the board mounts as `RPI-RP2`. Copy the
+`.uf2` onto it. After a major version change, run `./deploy.sh --libs`.
 
 ## Licence
 
