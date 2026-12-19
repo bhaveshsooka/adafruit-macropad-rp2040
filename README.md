@@ -12,14 +12,14 @@ decides what they do, so most changes never touch the board.
 |---|---|---|
 | Knob turn | F13 / F14 | Next / previous workspace |
 | Knob press | USB Power | Omarchy power menu (existing `XF86PowerOff` binding) |
-| Key 1 (orange) | F15 | Workspace 1, open browser if none there |
-| Key 2 (green) | F16 | Workspace 3, focus or launch herdr |
-| Key 3 (purple) | F17 | Workspace 10, Vesktop + WhatsApp in one window group |
-| Key 4 (blue), tap | F18 | Seek back 10 s (`host/mk-seek`) |
-| Key 4 (blue), hold | Media: previous track | Previous track (Omarchy's `XF86AudioPrev` binding) |
-| Key 5 (blue) | Media: play/pause | Play/pause (`XF86AudioPlay`) |
-| Key 6 (blue), tap | F19 | Seek forward 10 s (`host/mk-seek`) |
-| Key 6 (blue), hold | Media: next track | Next track (`XF86AudioNext`) |
+| Key 1 (blue), tap | F18 | Seek back 10 s (`host/mk-seek`) |
+| Key 1 (blue), hold | Media: previous track | Previous track (Omarchy's `XF86AudioPrev` binding) |
+| Key 2 (blue) | Media: play/pause | Play/pause (`XF86AudioPlay`) |
+| Key 3 (blue), tap | F19 | Seek forward 10 s (`host/mk-seek`) |
+| Key 3 (blue), hold | Media: next track | Next track (`XF86AudioNext`) |
+| Key 4 (orange) | F15 | Workspace 1, open browser if none there |
+| Key 5 (green) | F16 | Workspace 3, focus or launch herdr |
+| Key 6 (purple) | F17 | Workspace 10, Vesktop + WhatsApp in one window group |
 
 A hold is a press longer than `HOLD_NS` (0.4 s) and fires once per press.
 Browsers (Zen/Firefox) snap seeks to keyframes, so a 10 s seek there can land
@@ -31,8 +31,8 @@ a few seconds off.
 ```
 board/code.py          what runs on the macropad (key layout, labels, LED colours)
 hypr/mini-keyboard.lua Hyprland bindings for the keys the board sends
-host/mk-workspace      launcher script used by the key 1–3 bindings
-host/mk-seek           seeks the playing media player (keys 4 and 6)
+host/mk-workspace      launcher script used by the key 4–6 bindings
+host/mk-seek           seeks the playing media player (keys 1 and 3)
 deploy.sh              copies board/code.py (and libraries) to the board
 ```
 

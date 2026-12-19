@@ -5,10 +5,10 @@
 #
 #   Knob turn   -> F13 (clockwise) / F14 (counter-clockwise): next/previous workspace
 #   Knob press  -> USB Power key: Omarchy power menu
-#   Key 1..3    -> F15..F17: browser ws1, herdr ws3, Vesktop+WhatsApp ws10
-#   Key 4..6    -> media keys: previous track, play/pause, next track
+#   Key 1..3    -> media keys: previous track, play/pause, next track
 #                  Prev / Next: tap -> F18 / F19 (seek back / forward 10 s),
 #                  hold -> previous / next track
+#   Key 4..6    -> F15..F17: browser ws1, herdr ws3, Vesktop+WhatsApp ws10
 #   Key 7..12   -> unassigned (fill in KEYS below)
 #
 # Edit this copy in the project folder, then run ./deploy.sh from the repo root to copy it to the board.
@@ -46,15 +46,16 @@ MEDIA = 0x0090FF
 # (label, colour, action). Action is a Keycode, Media(code), TapHold or None.
 # Key order: row by row, top-left first.
 KEYS = [
-    ("Web", 0xFF6A00, Keycode.F15),
-    ("herdr", 0x00C060, Keycode.F16),
-    ("Chat", 0x7A3CFF, Keycode.F17),
-    # Omarchy already binds these (XF86AudioPrev/Play/Next) to playerctl.
+    # Media. Omarchy already binds these (XF86AudioPrev/Play/Next) to playerctl.
     # Tapping Prev / Next sends F18 / F19, bound in Hyprland to a 10 s seek;
     # holding them skips the track.
     ("Prev", MEDIA, TapHold(Keycode.F18, Media(ConsumerControlCode.SCAN_PREVIOUS_TRACK))),
     ("Play", MEDIA, Media(ConsumerControlCode.PLAY_PAUSE)),
     ("Next", MEDIA, TapHold(Keycode.F19, Media(ConsumerControlCode.SCAN_NEXT_TRACK))),
+    # Apps and workspaces
+    ("Web", 0xFF6A00, Keycode.F15),
+    ("herdr", 0x00C060, Keycode.F16),
+    ("Chat", 0x7A3CFF, Keycode.F17),
     ("", 0, None), ("", 0, None), ("", 0, None),
     ("", 0, None), ("", 0, None), ("", 0, None),
 ]

@@ -16,7 +16,7 @@ o.bind("code:193", "Macropad: browser (ws1)", mk .. " browser")
 o.bind("code:194", "Macropad: herdr (ws3)", mk .. " herdr")
 o.bind("code:195", "Macropad: Vesktop + WhatsApp (ws10)", mk .. " chat")
 
--- Tapping the Prev / Next keys (keys 4 and 6) seeks 10 s; holding them sends
+-- Tapping the Prev / Next keys (keys 1 and 3) seeks 10 s; holding them sends
 -- the normal media keys, which Omarchy handles.
 local seek = here .. "../host/mk-seek"
 o.bind("code:196", "Macropad: seek back 10s", seek .. " -10")
