@@ -1,0 +1,71 @@
+#!/bin/bash
+# Mini-keyboard workspace launchers, called from Hyprland bindings (F15–F17).
+#
+#   mk-workspace browser   -> workspace 1, open the default browser if none is there
+#   mk-workspace herdr     -> workspace 3, focus/launch herdr
+#   mk-workspace chat      -> workspace 10, Vesktop + WhatsApp in one window group
+
+set -u
+
+WHATSAPP_CLASS='chrome-web\.whatsapp\.com'
+VESKTOP_CLASS='^vesktop$'
+
+go_ws() { hyprctl dispatch "hl.dsp.focus({ workspace = \"$1\" })" >/dev/null; }
+
+# Address of the first window on workspace $1 whose class matches regex $2.
+win_on_ws() {
+  hyprctl clients -j | jq -r --arg ws "$1" --arg re "$2" \
+    '[.[] | select(.workspace.name == $ws and (.class | test($re; "i")))][0].address // empty'
+}
+
+focus_addr() { hyprctl dispatch "hl.dsp.focus({ window = \"address:$1\" })" >/dev/null; }
+
+# Wait up to ~10s for a matching window to appear on workspace $1.
+wait_for() {
+  local addr
+  for _ in $(seq 1 50); do
+    addr=$(win_on_ws "$1" "$2")
+    [[ -n $addr ]] && { echo "$addr"; return 0; }
+    sleep 0.2
+  done
+  return 1
+}
+
+case "${1:-}" in
+  browser)
+    go_ws 1
+    addr=$(win_on_ws 1 '^(zen|firefox|chromium|google-chrome|brave-browser)$')
+    if [[ -n $addr ]]; then focus_addr "$addr"; else setsid omarchy-launch-browser >/dev/null 2>&1 & fi
+    ;;
+
+  herdr)
+    go_ws 3
+    addr=$(win_on_ws 3 '^org\.omarchy\.herdr$')
+    if [[ -n $addr ]]; then focus_addr "$addr"; else setsid omarchy-launch-terminal-herdr >/dev/null 2>&1 & fi
+    ;;
+
+  chat)
+    go_ws 10
+    vesktop=$(win_on_ws 10 "$VESKTOP_CLASS")
+    if [[ -z $vesktop ]]; then
+      setsid uwsm-app -- vesktop >/dev/null 2>&1 &
+      vesktop=$(wait_for 10 "$VESKTOP_CLASS") || exit 1
+    fi
+
+    whatsapp=$(win_on_ws 10 "$WHATSAPP_CLASS")
+    if [[ -z $whatsapp ]]; then
+      # Make Vesktop a group; a window opened while a group is focused joins it.
+      focus_addr "$vesktop"
+      grouped=$(hyprctl clients -j | jq -r --arg a "$vesktop" '.[] | select(.address == $a) | (.grouped | length)')
+      [[ $grouped == 0 ]] && hyprctl dispatch "hl.dsp.group.toggle()" >/dev/null
+      setsid omarchy-launch-webapp https://web.whatsapp.com/ >/dev/null 2>&1 &
+    else
+      focus_addr "$vesktop"
+    fi
+    ;;
+
+  *)
+    echo "usage: mk-workspace browser|herdr|chat" >&2
+    exit 2
+    ;;
+esac

@@ -1,0 +1,75 @@
+# mini-keyboard
+
+Adafruit Macropad RP2040 (12 keys, rotary encoder, OLED, RGB LEDs) running
+CircuitPython 11, used as a workspace launcher for Omarchy / Hyprland.
+
+The board only sends keys: unused F13–F24 plus the USB Power key. Hyprland
+decides what they do, so most changes never touch the board.
+
+## Layout
+
+| Input | Sends | Does |
+|---|---|---|
+| Knob turn | F13 / F14 | Next / previous workspace |
+| Knob press | USB Power | Omarchy power menu (existing `XF86PowerOff` binding) |
+| Key 1 (orange) | F15 | Workspace 1, open browser if none there |
+| Key 2 (green) | F16 | Workspace 3, focus or launch herdr |
+| Key 3 (purple) | F17 | Workspace 10, Vesktop + WhatsApp in one window group |
+| Keys 4–12 | — | Unassigned |
+
+## Files
+
+```
+board/code.py          what runs on the macropad (key layout, labels, LED colours)
+hypr/mini-keyboard.lua Hyprland bindings for the keys the board sends
+host/mk-workspace      launcher script used by the key 1–3 bindings
+deploy.sh              copies board/code.py (and libraries) to the board
+```
+
+## Deploying board changes
+
+Plug in the macropad (it mounts as the `CIRCUITPY` drive), then:
+
+```bash
+./deploy.sh            # copy code.py, installing missing libraries first
+./deploy.sh --watch    # redeploy every time board/code.py is saved
+./deploy.sh --libs     # reinstall all libraries
+```
+
+The board restarts and runs the new code as soon as `code.py` is written.
+Libraries come from the Adafruit bundle matching the board's CircuitPython
+version, downloaded into `firmware/` (gitignored) on first use.
+
+To see errors from the board, open its serial console:
+`tio /dev/ttyACM0` (needs your user in the `uucp` group).
+
+## Hyprland setup
+
+`~/.config/hypr/bindings.lua` loads the bindings straight from this repo:
+
+```lua
+dofile("/1-projects/prsn-project-homelab/mini-keyboard/hypr/mini-keyboard.lua")
+```
+
+Edits to `hypr/mini-keyboard.lua` or `host/mk-workspace` apply on save
+(or `hyprctl reload`). Check with `hyprctl configerrors`.
+If the repo moves, update that `dofile` path.
+
+## Adding a key
+
+1. In `board/code.py`, give the key a label, colour and keycode in `KEYS`
+   (use the next free one: F18–F24). Run `./deploy.sh`.
+2. In `hypr/mini-keyboard.lua`, bind that F-key to what it should do.
+
+Media keys (play/pause, volume) can be sent directly from the board with
+`macropad.consumer_control.send(ConsumerControlCode.PLAY_PAUSE)` and need no
+Hyprland binding.
+
+## Updating CircuitPython
+
+1. Download the `.uf2` for `adafruit_macropad_rp2040` from
+   https://circuitpython.org/board/adafruit_macropad_rp2040/ into `firmware/`.
+2. Hold the knob down, tap the reset button (left side), let go: the board
+   mounts as `RPI-RP2`.
+3. Copy the `.uf2` onto `RPI-RP2`; the board reboots as `CIRCUITPY`.
+4. On a new major version, run `./deploy.sh --libs` to install matching libraries.

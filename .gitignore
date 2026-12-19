@@ -1,0 +1,11 @@
+# Downloaded firmware and library bundles (deploy.sh fetches the bundle when missing)
+firmware/
+
+# Pre-upgrade copy of the board's original files (CircuitPython 8.0.5 blink demo)
+backup-cp805/
+
+# Editor and OS cruft
+*.swp
+*~
+.DS_Store
+__pycache__/
