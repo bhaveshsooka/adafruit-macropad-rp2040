@@ -60,11 +60,23 @@ To see errors from the board, open its serial console:
 
 ## Hyprland setup
 
-`~/.config/hypr/bindings.lua` loads the bindings straight from this repo:
+Requires an Omarchy version whose Hyprland config is in Lua
+(`~/.config/hypr/bindings.lua`). Clone the repo anywhere, then add this to the
+end of `~/.config/hypr/bindings.lua`, with the path to your clone:
 
 ```lua
-dofile("/1-projects/prsn-project-homelab/mini-keyboard/hypr/mini-keyboard.lua")
+dofile("/path/to/mini-keyboard/hypr/mini-keyboard.lua")
 ```
+
+What each key needs on the machine:
+
+- Knob, media and volume keys: nothing beyond a stock Omarchy install.
+- Web: the default browser. Chat: Vesktop, plus Google Chrome or Chromium
+  for the WhatsApp web app. herdr: herdr.
+- Dictate: a dictation backend (`omarchy install dictation ...`).
+- Game: Steam, gamescope and your own `/usr/local/bin/switch-to-gaming`,
+  which isn't part of this repo. Point the `code:202` binding at whatever
+  starts your gaming mode.
 
 Edits to `hypr/mini-keyboard.lua` or `host/mk-workspace` apply on save
 (or `hyprctl reload`). Check with `hyprctl configerrors`.
@@ -112,3 +124,7 @@ globals made it ~10x slower).
    mounts as `RPI-RP2`.
 3. Copy the `.uf2` onto `RPI-RP2`; the board reboots as `CIRCUITPY`.
 4. On a new major version, run `./deploy.sh --libs` to install matching libraries.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE).
