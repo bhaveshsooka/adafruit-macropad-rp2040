@@ -3,13 +3,15 @@
 --   dofile("/path/to/mini-keyboard/hypr/mini-keyboard.lua")
 --
 -- The macropad sends F13–F24, which nothing else uses (see board/code.py).
+-- Bind them by keycode: xkb names them XF86Tools, XF86Launch5..9 etc., not F13+,
+-- so a bind on "F13" never fires. Keycode = evdev code + 8: F13=191 ... F24=202.
 -- Knob press sends the USB Power key, which Omarchy already maps to the power menu.
 
 local here = debug.getinfo(1, "S").source:sub(2):match("(.*/)")
 local mk = here .. "../host/mk-workspace"
 
-o.bind("F13", "Macropad: next workspace", hl.dsp.focus({ workspace = "m+1" }))
-o.bind("F14", "Macropad: previous workspace", hl.dsp.focus({ workspace = "m-1" }))
-o.bind("F15", "Macropad: browser (ws1)", mk .. " browser")
-o.bind("F16", "Macropad: herdr (ws3)", mk .. " herdr")
-o.bind("F17", "Macropad: Vesktop + WhatsApp (ws10)", mk .. " chat")
+o.bind("code:191", "Macropad: next workspace", hl.dsp.focus({ workspace = "m+1" }))
+o.bind("code:192", "Macropad: previous workspace", hl.dsp.focus({ workspace = "m-1" }))
+o.bind("code:193", "Macropad: browser (ws1)", mk .. " browser")
+o.bind("code:194", "Macropad: herdr (ws3)", mk .. " herdr")
+o.bind("code:195", "Macropad: Vesktop + WhatsApp (ws10)", mk .. " chat")

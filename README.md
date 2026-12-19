@@ -59,7 +59,10 @@ If the repo moves, update that `dofile` path.
 
 1. In `board/code.py`, give the key a label, colour and keycode in `KEYS`
    (use the next free one: F18–F24). Run `./deploy.sh`.
-2. In `hypr/mini-keyboard.lua`, bind that F-key to what it should do.
+2. In `hypr/mini-keyboard.lua`, bind it **by keycode**, not by name:
+   `o.bind("code:196", ...)` for F18. Keycodes run F13=191 … F24=202.
+   Binding `"F18"` silently never fires, because xkb names these keys
+   `XF86Tools`, `XF86Launch5` and so on.
 
 Media keys (play/pause, volume) can be sent directly from the board with
 `macropad.consumer_control.send(ConsumerControlCode.PLAY_PAUSE)` and need no
