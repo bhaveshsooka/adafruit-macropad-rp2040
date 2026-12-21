@@ -31,7 +31,7 @@ reloads Hyprland. Run it again after moving the repo. To undo it, run
 
 It can't install two things for you: a dictation backend
 (`omarchy install dictation ...`) and your own
-`/usr/local/bin/switch-to-gaming` for gaming mode.
+`switch-to-gaming` script on your PATH for gaming mode.
 
 The browser key opens Omarchy's default browser. To use Zen, run
 `omarchy default browser zen`.

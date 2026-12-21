@@ -26,7 +26,7 @@ o.bind("code:197", "Macropad: seek forward 10s", seek .. " +10")
 
 -- Holding the bottom-centre key (key 11) starts gaming mode, same as SUPER+F2.
 -- switch-to-gaming itself moves to workspace 2 before launching gamescope.
-o.bind("code:202", "Macropad: gaming mode (ws2)", "/usr/local/bin/switch-to-gaming")
+o.bind("code:202", "Macropad: gaming mode (ws2)", "switch-to-gaming")
 
 -- Bottom-left: dictation on / off, with the configured backend (same as Alt+Space).
 o.bind("SHIFT + code:191", "Macropad: toggle dictation", "omarchy-dictation toggle")

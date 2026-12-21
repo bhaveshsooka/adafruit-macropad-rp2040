@@ -51,10 +51,26 @@ reload_hyprland() {
   echo "Hyprland reloaded with no config errors."
 }
 
+# Backups go outside ~/.config/hypr: bindings.lua may be a symlink into a
+# dotfiles repo, and a copy next to it would land in that repo.
+BACKUPS="${XDG_STATE_HOME:-$HOME/.local/state}/mini-keyboard"
+
 backup() {
-  local copy="$BINDINGS.bak.$(date +%s%N)"
+  mkdir -p "$BACKUPS"
+  local copy="$BACKUPS/bindings.lua.$(date +%s%N)"
   cp "$BINDINGS" "$copy"
   echo "Backed up bindings.lua to $copy"
+}
+
+# Replace bindings.lua's contents with stdin. Writes through a symlink instead
+# of replacing it, so a dotfiles link stays a link.
+write_bindings() {
+  local tmp
+  tmp=$(mktemp) || die "can't create a temporary file"
+  cat >"$tmp" && cat "$tmp" >"$BINDINGS"
+  local rc=$?
+  rm -f "$tmp"
+  return $rc
 }
 
 case "${1:-}" in
@@ -63,7 +79,7 @@ case "${1:-}" in
     [[ -f $BINDINGS ]] || die "$BINDINGS not found"
     grep -q "^$BEGIN" "$BINDINGS" || { echo "Nothing to remove: bindings.lua doesn't load the macropad."; exit 0; }
     backup
-    strip_block >"$BINDINGS.tmp" && mv "$BINDINGS.tmp" "$BINDINGS"
+    strip_block | write_bindings
     echo "Removed the macropad block from bindings.lua."
     reload_hyprland
     exit 0
@@ -117,8 +133,8 @@ check "a dictation backend (dictate key)" "dictation_ready" \
   "omarchy install dictation <superwhisper|voxtype|hex>"
 check "Steam (gaming key)" "have steam" "omarchy install gaming steam" yes
 check "gamescope (gaming key)" "have gamescope" "omarchy install gaming tools" yes
-check "/usr/local/bin/switch-to-gaming (gaming key)" "[[ -x /usr/local/bin/switch-to-gaming ]]" \
-  "copy your own gaming-mode script there, or point the code:202 binding in hypr/mini-keyboard.lua elsewhere"
+check "switch-to-gaming on your PATH (gaming key)" "have switch-to-gaming" \
+  "put your gaming-mode script on your PATH (e.g. ~/.local/bin), or point the code:202 binding in hypr/mini-keyboard.lua elsewhere"
 echo
 
 # Hyprland bindings
@@ -135,14 +151,14 @@ if grep -qF "dofile(\"$LUA\")" "$BINDINGS" && grep -q "^$BEGIN" "$BINDINGS" &&
     echo "bindings.lua already loads $LUA"
   else
     backup
-    { strip_block; echo; echo "$block"; } >"$BINDINGS.tmp" && mv "$BINDINGS.tmp" "$BINDINGS"
+    { strip_block; echo; echo "$block"; } | write_bindings
     echo "Updated the macropad block in bindings.lua"
   fi
 elif strip_block | grep -q 'hypr/mini-keyboard.lua'; then
   die "bindings.lua loads mini-keyboard.lua outside the '$BEGIN' block. Remove that line, then run this again."
 else
   backup
-  { strip_block; echo; echo "$block"; } >"$BINDINGS.tmp" && mv "$BINDINGS.tmp" "$BINDINGS"
+  { strip_block; echo; echo "$block"; } | write_bindings
   echo "Added the macropad block to bindings.lua"
 fi
 
